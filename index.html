@@ -1290,11 +1290,33 @@
 
         const parsed = JSON.parse(match[0]);
 
-        if (parsed.nik) document.getElementById('memberNik').value = parsed.nik.replace(/\D/g, '').slice(0, 16);
+        const scannedNik = String(parsed.nik || '').replace(/\D/g, '').slice(0, 16);
+        if (scannedNik) document.getElementById('memberNik').value = scannedNik;
         if (parsed.nama) document.getElementById('memberName').value = parsed.nama;
         if (parsed.alamat) document.getElementById('memberAddress').value = parsed.alamat;
 
-        statusEl.textContent = 'Berhasil mengekstrak data e-KTP! Silakan periksa data lalu simpan.';
+        const matchedMembers = scannedNik.length === 16
+          ? appState.members.map((member, index) => ({ member, index }))
+            .filter(({ member }) => String(member.nik || '').replace(/\D/g, '') === scannedNik)
+          : [];
+
+        if (matchedMembers.length === 1) {
+          const { member, index } = matchedMembers[0];
+          switchTab('distribusi');
+          document.getElementById('distGroupFilter').value = 'ALL';
+          document.getElementById('distSearchInput').value = scannedNik;
+          renderDistribusiTable();
+          statusEl.textContent = `Anggota ${member.name} ditemukan. Membuka menu Catat Pengambilan Pupuk...`;
+          openDistModal(index);
+        } else if (matchedMembers.length > 1) {
+          switchTab('distribusi');
+          document.getElementById('distGroupFilter').value = 'ALL';
+          document.getElementById('distSearchInput').value = scannedNik;
+          renderDistribusiTable();
+          statusEl.textContent = 'NIK cocok dengan lebih dari satu anggota. Silakan pilih anggota yang benar di menu Catat Pengambilan Pupuk.';
+        } else {
+          statusEl.textContent = 'Berhasil mengekstrak data e-KTP! Anggota belum terdaftar; silakan periksa data lalu simpan.';
+        }
       } catch (err) {
         statusEl.textContent = 'Gagal memindai KTP: ' + err.message;
       }

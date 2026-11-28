@@ -1,0 +1,1607 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SiPoktan - Manajemen Kelompok Tani & Distribusi Pupuk</title>
+  <meta name="theme-color" content="#047857" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="SiPoktan" />
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="icon" href="./icons/icon-192.png" type="image/png" />
+  <link rel="apple-touch-icon" href="./icons/icon-180.png" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.1/package/dist/xlsx.full.min.js"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+    body { font-family: 'Inter', sans-serif; background-color: #f8fafc; color: #0f172a; }
+    .ktp-frame {
+      aspect-ratio: 1.586 / 1;
+      border: 2.5px dashed #34d399;
+      box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.55);
+    }
+    .table-sticky th { position: sticky; top: 0; z-index: 10; }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 999px; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- LOGIN SCREEN -->
+  <div id="loginScreen" class="min-h-screen flex items-center justify-center bg-gradient-to-br from-emerald-900 via-emerald-800 to-teal-900 p-4">
+    <div class="bg-white w-full max-w-md rounded-2xl shadow-2xl overflow-hidden">
+      <div class="bg-emerald-700 p-6 text-white text-center">
+        <div class="w-14 h-14 bg-white/15 rounded-2xl flex items-center justify-center mx-auto mb-3 text-2xl">
+          <i class="fa-solid fa-seedling"></i>
+        </div>
+        <h1 class="text-xl font-bold tracking-tight">SiPoktan</h1>
+        <p class="text-emerald-100 text-xs mt-1">Sistem Manajemen Kelompok Tani & Distribusi Pupuk</p>
+      </div>
+      <form id="loginForm" class="p-6 space-y-4">
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Username</label>
+          <input type="text" id="loginUsername" required placeholder="Masukkan username"
+            class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 outline-none" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Password</label>
+          <input type="password" id="loginPassword" required placeholder="Masukkan password"
+            class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 outline-none" />
+        </div>
+        <p id="loginError" class="hidden text-xs text-red-600 bg-red-50 border border-red-200 rounded-lg px-3 py-2"></p>
+        <button type="submit"
+          class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-semibold py-2.5 rounded-xl text-sm transition shadow-md">
+          <i class="fa-solid fa-right-to-bracket mr-1.5"></i> Masuk Aplikasi
+        </button>
+
+        <div class="pt-3 border-t border-slate-100">
+          <p class="text-[11px] text-slate-400 text-center mb-2">Akses Cepat Akun Tersedia:</p>
+          <div class="grid grid-cols-1 gap-2">
+            <button type="button" onclick="quickLogin('agen1', 'agen123')"
+              class="text-xs bg-sky-50 hover:bg-sky-100 text-sky-800 border border-sky-200 py-2 px-2.5 rounded-lg font-medium transition">
+              <i class="fa-solid fa-user-tag mr-1"></i> Agen Lapangan
+            </button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MAIN APP -->
+  <div id="mainApp" class="hidden flex-1 flex flex-col">
+    <!-- TOP NAVBAR -->
+    <header class="bg-emerald-800 text-white shadow-md sticky top-0 z-30">
+      <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-3">
+          <div class="w-9 h-9 bg-emerald-600 rounded-xl flex items-center justify-center text-lg shadow-inner">
+            <i class="fa-solid fa-wheat-awn"></i>
+          </div>
+          <div>
+            <div class="flex items-center gap-2">
+              <span class="font-bold text-base tracking-tight">SiPoktan</span>
+              <span id="roleBadge" class="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-emerald-500/30 border border-emerald-400/40">ADMIN</span>
+            </div>
+            <p class="text-[11px] text-emerald-200" id="activeUserLabel">Login sebagai: kaisimuhammad</p>
+          </div>
+        </div>
+
+        <nav class="flex flex-wrap items-center gap-1.5 text-xs font-medium">
+          <button onclick="switchTab('dashboard')" data-tab="dashboard" class="nav-btn px-3 py-2 rounded-lg bg-emerald-950/60 text-white transition">
+            <i class="fa-solid fa-chart-pie mr-1"></i> Ringkasan
+          </button>
+          <button onclick="switchTab('master')" data-tab="master" class="nav-btn px-3 py-2 rounded-lg hover:bg-emerald-700/70 text-emerald-100 transition">
+            <i class="fa-solid fa-file-excel mr-1"></i> Master Data
+          </button>
+          <button onclick="switchTab('anggota')" data-tab="anggota" class="nav-btn px-3 py-2 rounded-lg hover:bg-emerald-700/70 text-emerald-100 transition">
+            <i class="fa-solid fa-id-card mr-1"></i> Anggota & Scan KTP
+          </button>
+          <button onclick="switchTab('distribusi')" data-tab="distribusi" class="nav-btn px-3 py-2 rounded-lg hover:bg-emerald-700/70 text-emerald-100 transition">
+            <i class="fa-solid fa-truck-ramp-box mr-1"></i> Distribusi Pupuk
+          </button>
+          <button onclick="switchTab('setting')" data-tab="setting" id="navSettingBtn" class="nav-btn px-3 py-2 rounded-lg hover:bg-emerald-700/70 text-emerald-100 transition">
+            <i class="fa-solid fa-gear mr-1"></i> Pengaturan
+          </button>
+          <button onclick="logout()" title="Keluar" class="ml-2 px-3 py-2 rounded-lg bg-red-600/80 hover:bg-red-600 text-white transition">
+            <i class="fa-solid fa-power-off"></i>
+          </button>
+        </nav>
+      </div>
+    </header>
+
+    <main class="max-w-7xl w-full mx-auto px-4 py-6 flex-1 space-y-6">
+
+      <!-- TAB 1: DASHBOARD RINGKASAN -->
+      <section id="tab-dashboard" class="tab-panel space-y-6">
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+            <div class="flex items-center justify-between text-slate-500 text-xs font-semibold uppercase">
+              <span>Total Petani / Anggota</span>
+              <i class="fa-solid fa-users text-emerald-600 text-base"></i>
+            </div>
+            <div class="text-2xl font-extrabold text-slate-800 mt-2" id="statTotalPetani">0</div>
+            <p class="text-xs text-slate-400 mt-1" id="statTotalLahan">Total Luas Lahan: 0 Ha</p>
+          </div>
+          <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+            <div class="flex items-center justify-between text-slate-500 text-xs font-semibold uppercase">
+              <span>Total Urea (MT 1–3)</span>
+              <i class="fa-solid fa-sack-xmark text-amber-500 text-base"></i>
+            </div>
+            <div class="text-2xl font-extrabold text-slate-800 mt-2" id="statUrea">0 / 0 kg</div>
+            <p class="text-xs text-emerald-600 mt-1 font-medium" id="statUreaSisa">Tersedia: 0 kg</p>
+          </div>
+          <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+            <div class="flex items-center justify-between text-slate-500 text-xs font-semibold uppercase">
+              <span>Total NPK (MT 1–3)</span>
+              <i class="fa-solid fa-cubes-stacked text-sky-600 text-base"></i>
+            </div>
+            <div class="text-2xl font-extrabold text-slate-800 mt-2" id="statNpk">0 / 0 kg</div>
+            <p class="text-xs text-emerald-600 mt-1 font-medium" id="statNpkSisa">Tersedia: 0 kg</p>
+          </div>
+          <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+            <div class="flex items-center justify-between text-slate-500 text-xs font-semibold uppercase">
+              <span>Total Organik</span>
+              <i class="fa-solid fa-leaf text-green-600 text-base"></i>
+            </div>
+            <div class="text-2xl font-extrabold text-slate-800 mt-2" id="statOrganik">0 / 0 kg</div>
+            <p class="text-xs text-emerald-600 mt-1 font-medium" id="statOrganikSisa">Tersedia: 0 kg</p>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
+          <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+            <div>
+              <h2 class="text-base font-bold text-slate-800">Akses Cepat Lapangan</h2>
+              <p class="text-xs text-slate-500">Gunakan pemindaian KTP Gemini AI untuk mengecek kuota atau mendaftarkan anggota baru.</p>
+            </div>
+            <div class="flex gap-2">
+              <button onclick="switchTab('anggota')" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded-xl transition">
+                <i class="fa-solid fa-camera mr-1.5"></i> Scan KTP Baru
+              </button>
+              <button onclick="switchTab('distribusi')" class="px-4 py-2 bg-slate-800 hover:bg-slate-900 text-white text-xs font-semibold rounded-xl transition">
+                <i class="fa-solid fa-hand-holding-seedling mr-1.5"></i> Catat Pengambilan
+              </button>
+            </div>
+          </div>
+          <h3 class="text-xs font-bold text-slate-600 uppercase mb-2.5">Aktivitas Terbaru</h3>
+          <div id="recentLogs" class="space-y-2 text-xs text-slate-600"></div>
+        </div>
+      </section>
+
+      <!-- TAB 2: MASTER DATA (KOLOM EXCEL) -->
+      <section id="tab-master" class="tab-panel hidden space-y-4">
+        <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <h2 class="text-lg font-bold text-slate-800">Master Data Alokasi Pupuk (Format Excel)</h2>
+            <p class="text-xs text-slate-500">Kolom baku: No, Kelompok Tani, Nama, NIK, Luas Lahan (Ha), Urea & NPK MT 1, Urea & NPK MT 2, Urea & NPK MT 3, Organik.</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <button onclick="downloadExcelTemplate()" class="px-3.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-xl border border-slate-300 transition">
+              <i class="fa-solid fa-download mr-1"></i> Template Excel
+            </button>
+            <label id="importExcelWrap" class="cursor-pointer px-3.5 py-2 bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold rounded-xl transition">
+              <i class="fa-solid fa-file-import mr-1"></i> Impor Excel (.xlsx/.csv)
+              <input type="file" id="excelFileInput" accept=".xlsx,.xls,.csv" class="hidden" onchange="handleExcelImport(event)" />
+            </label>
+            <button id="exportExcelBtn" onclick="exportMasterExcel()" class="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded-xl transition">
+              <i class="fa-solid fa-file-export mr-1"></i> Ekspor Excel (.xlsx)
+            </button>
+          </div>
+        </div>
+
+        <p id="excelImportStatus" role="status" aria-live="polite" class="hidden text-xs text-sky-800 bg-sky-50 border border-sky-200 rounded-xl px-4 py-3"></p>
+
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+          <div class="p-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3">
+            <input type="text" id="masterSearch" oninput="renderMasterTable()" placeholder="Cari Nama, NIK, atau Kelompok Tani..."
+              class="w-full sm:w-80 px-3.5 py-2 border border-slate-300 rounded-xl text-xs focus:ring-2 focus:ring-emerald-500 outline-none" />
+            <span class="text-xs text-slate-500" id="masterCountLabel">Menampilkan 0 data</span>
+          </div>
+          <div class="overflow-x-auto max-h-[540px]">
+            <table class="w-full text-xs text-left border-collapse table-sticky">
+              <thead class="bg-slate-800 text-white uppercase text-[11px]">
+                <tr>
+                  <th class="px-3 py-3 border-r border-slate-700">No</th>
+                  <th class="px-3 py-3 border-r border-slate-700">Kelompok Tani</th>
+                  <th class="px-3 py-3 border-r border-slate-700">Nama</th>
+                  <th class="px-3 py-3 border-r border-slate-700">NIK</th>
+                  <th class="px-3 py-3 border-r border-slate-700 text-right">Luas Lahan (Ha)</th>
+                  <th class="px-3 py-3 border-r border-slate-700 text-right bg-emerald-900">Urea MT 1</th>
+                  <th class="px-3 py-3 border-r border-slate-700 text-right bg-emerald-900">NPK MT 1</th>
+                  <th class="px-3 py-3 border-r border-slate-700 text-right bg-sky-900">Urea MT 2</th>
+                  <th class="px-3 py-3 border-r border-slate-700 text-right bg-sky-900">NPK MT 2</th>
+                  <th class="px-3 py-3 border-r border-slate-700 text-right bg-amber-900">Urea MT 3</th>
+                  <th class="px-3 py-3 border-r border-slate-700 text-right bg-amber-900">NPK MT 3</th>
+                  <th class="px-3 py-3 text-right bg-teal-900">Organik</th>
+                </tr>
+              </thead>
+              <tbody id="masterTableBody" class="divide-y divide-slate-200"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 3: DATA ANGGOTA & KAMERA SCAN KTP GEMINI AI -->
+      <section id="tab-anggota" class="tab-panel hidden grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <!-- Kolom Kiri: Kamera Scan KTP AI & Form Anggota -->
+        <div class="lg:col-span-5 space-y-4">
+          <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+            <div class="flex items-center justify-between">
+              <h2 class="text-base font-bold text-slate-800"><i class="fa-solid fa-camera-retro text-emerald-600 mr-1.5"></i> Scan e-KTP dengan Gemini AI</h2>
+              <span id="apiStatusPill" class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">Token Belum Diisi</span>
+            </div>
+
+            <!-- Area Kamera / Pratinjau -->
+            <div class="relative bg-slate-900 rounded-xl overflow-hidden flex items-center justify-center min-h-[210px]">
+              <video id="ktpVideo" autoplay playsinline class="hidden w-full h-56 object-cover"></video>
+              <canvas id="ktpCanvas" class="hidden"></canvas>
+              <img id="ktpPreviewImg" class="hidden max-h-56 w-auto object-contain" alt="Pratinjau KTP" />
+              <div id="ktpCameraOverlay" class="hidden pointer-events-none absolute inset-0 flex items-center justify-center p-6">
+                <div class="w-full max-w-[290px] ktp-frame rounded-lg relative">
+                  <span class="absolute -top-5 left-0 text-[10px] text-emerald-300 font-semibold">Posisikan e-KTP di dalam bingkai</span>
+                </div>
+              </div>
+              <div id="ktpPlaceholder" class="text-center p-6 text-slate-400 text-xs">
+                <i class="fa-regular fa-id-card text-3xl mb-2 block text-slate-500"></i>
+                Aktifkan kamera atau unggah foto e-KTP untuk membaca NIK, Nama, dan Alamat otomatis.
+              </div>
+            </div>
+
+            <div class="flex flex-wrap gap-2">
+              <button type="button" onclick="startCamera()" class="flex-1 py-2 px-3 bg-slate-800 hover:bg-slate-900 text-white text-xs font-semibold rounded-xl transition">
+                <i class="fa-solid fa-video mr-1"></i> Buka Kamera
+              </button>
+              <button type="button" id="captureBtn" onclick="capturePhoto()" class="hidden py-2 px-3 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded-xl transition">
+                <i class="fa-solid fa-camera mr-1"></i> Jepret KTP
+              </button>
+              <label class="flex-1 text-center cursor-pointer py-2 px-3 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-xl border border-slate-300 transition">
+                <i class="fa-solid fa-upload mr-1"></i> Unggah Foto
+                <input type="file" accept="image/*" class="hidden" onchange="handleKtpUpload(event)" />
+              </label>
+            </div>
+
+            <button type="button" id="scanGeminiBtn" onclick="scanKtpWithGemini()"
+              class="w-full py-2.5 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white text-xs font-bold rounded-xl shadow transition">
+              <i class="fa-solid fa-wand-magic-sparkles mr-1.5"></i> Ekstrak Data KTP via Gemini AI
+            </button>
+            <p id="scanStatusText" class="text-xs text-center text-slate-500 hidden"></p>
+          </div>
+
+          <!-- Form Simpan / Edit Anggota -->
+          <form id="memberForm" class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-3">
+            <h3 class="text-sm font-bold text-slate-800 border-b border-slate-100 pb-2">Form Profil & Lokasi Anggota</h3>
+            <input type="hidden" id="memberEditIndex" value="-1" />
+
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-600 mb-1">Pilihan Kelompok Tani</label>
+              <select id="memberGroup" required class="w-full px-3 py-2 border border-slate-300 rounded-xl text-xs bg-white focus:ring-2 focus:ring-emerald-500 outline-none"></select>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label class="block text-[11px] font-semibold text-slate-600 mb-1">NIK (16 Digit)</label>
+                <input type="text" id="memberNik" required maxlength="16" pattern="[0-9]{16}" placeholder="3504xxxxxxxxxxxx"
+                  class="w-full px-3 py-2 border border-slate-300 rounded-xl text-xs focus:ring-2 focus:ring-emerald-500 outline-none font-mono" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-semibold text-slate-600 mb-1">Nama Lengkap</label>
+                <input type="text" id="memberName" required placeholder="Nama sesuai KTP"
+                  class="w-full px-3 py-2 border border-slate-300 rounded-xl text-xs focus:ring-2 focus:ring-emerald-500 outline-none" />
+              </div>
+            </div>
+
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-600 mb-1">Alamat Lengkap</label>
+              <textarea id="memberAddress" rows="2" placeholder="Dusun, RT/RW, Desa, Kecamatan"
+                class="w-full px-3 py-2 border border-slate-300 rounded-xl text-xs focus:ring-2 focus:ring-emerald-500 outline-none"></textarea>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label class="block text-[11px] font-semibold text-slate-600 mb-1">No. WhatsApp</label>
+                <input type="text" id="memberWa" placeholder="0812xxxxxxxx"
+                  class="w-full px-3 py-2 border border-slate-300 rounded-xl text-xs focus:ring-2 focus:ring-emerald-500 outline-none" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-semibold text-slate-600 mb-1">Luas Lahan (Ha)</label>
+                <input type="number" step="0.01" min="0.01" id="memberArea" value="0.50"
+                  class="w-full px-3 py-2 border border-slate-300 rounded-xl text-xs focus:ring-2 focus:ring-emerald-500 outline-none" />
+              </div>
+            </div>
+
+            <div class="grid grid-cols-12 gap-2 items-end">
+              <div class="col-span-4">
+                <label class="block text-[11px] font-semibold text-slate-600 mb-1">Latitude</label>
+                <input type="text" id="memberLat" placeholder="-8.0654"
+                  class="w-full px-2.5 py-2 border border-slate-300 rounded-xl text-xs focus:ring-2 focus:ring-emerald-500 outline-none font-mono" />
+              </div>
+              <div class="col-span-4">
+                <label class="block text-[11px] font-semibold text-slate-600 mb-1">Longitude</label>
+                <input type="text" id="memberLng" placeholder="111.9012"
+                  class="w-full px-2.5 py-2 border border-slate-300 rounded-xl text-xs focus:ring-2 focus:ring-emerald-500 outline-none font-mono" />
+              </div>
+              <div class="col-span-4">
+                <button type="button" onclick="getCurrentGPS()"
+                  class="w-full py-2 px-2 bg-sky-600 hover:bg-sky-700 text-white text-[11px] font-semibold rounded-xl transition">
+                  <i class="fa-solid fa-location-crosshairs mr-1"></i> Ambil GPS
+                </button>
+              </div>
+            </div>
+
+            <div class="pt-2 flex gap-2">
+              <button type="submit" class="flex-1 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl transition">
+                <i class="fa-solid fa-floppy-disk mr-1"></i> Simpan Data Anggota
+              </button>
+              <button type="button" onclick="resetMemberForm()" class="px-3.5 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-xl">
+                Reset
+              </button>
+            </div>
+          </form>
+        </div>
+
+        <!-- Kolom Kanan: Daftar Anggota -->
+        <div class="lg:col-span-7 bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden flex flex-col">
+          <div class="p-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2">
+            <h3 class="text-sm font-bold text-slate-800">Daftar Anggota Kelompok Tani</h3>
+            <div class="flex flex-wrap gap-2">
+              <select id="filterGroupMember" onchange="renderMembersList()" class="px-3 py-1.5 border border-slate-300 rounded-xl text-xs bg-white">
+                <option value="ALL">Semua Kelompok</option>
+              </select>
+              <input type="text" id="searchMemberInput" oninput="renderMembersList()" placeholder="Cari nama / NIK..."
+                class="px-3 py-1.5 border border-slate-300 rounded-xl text-xs" />
+            </div>
+          </div>
+          <div class="overflow-x-auto flex-1 max-h-[640px]">
+            <table class="w-full text-xs text-left border-collapse">
+              <thead class="bg-slate-100 text-slate-600 uppercase text-[11px] sticky top-0">
+                <tr>
+                  <th class="px-3 py-3">KTP</th>
+                  <th class="px-3 py-3">Kelompok & Nama</th>
+                  <th class="px-3 py-3">Alamat & WA</th>
+                  <th class="px-3 py-3">Koordinat GPS</th>
+                  <th class="px-3 py-3 text-right">Aksi</th>
+                </tr>
+              </thead>
+              <tbody id="memberTableBody" class="divide-y divide-slate-200"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 4: DISTRIBUSI PUPUK (KONSOLIDASI 1 BARIS PER ANGGOTA) -->
+      <section id="tab-distribusi" class="tab-panel hidden space-y-4">
+        <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <h2 class="text-lg font-bold text-slate-800">Rekap Distribusi Pupuk (MT 1, MT 2, MT 3 & Organik)</h2>
+            <p class="text-xs text-slate-500">Tampilan konsolidasi satu baris per anggota: menampilkan kuota <strong>Terambil</strong> dan sisa <strong>Tersedia</strong>.</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <select id="distGroupFilter" onchange="renderDistribusiTable()" class="px-3 py-2 border border-slate-300 rounded-xl text-xs bg-white">
+              <option value="ALL">Semua Kelompok</option>
+            </select>
+            <input type="text" id="distSearchInput" oninput="renderDistribusiTable()" placeholder="Cari Nama / NIK..."
+              class="px-3 py-2 border border-slate-300 rounded-xl text-xs" />
+          </div>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+          <div class="overflow-x-auto max-h-[560px]">
+            <table class="w-full text-[11px] text-left border-collapse table-sticky min-w-[900px]">
+              <thead class="bg-slate-800 text-white uppercase">
+                <tr>
+                  <th rowspan="2" class="px-3 py-2.5 border-r border-slate-700 min-w-[160px]">Nama & Kelompok</th>
+                  <th colspan="2" class="px-2 py-1.5 text-center border-r border-slate-700 bg-emerald-900">MT 1 (Terambil / Tersedia)</th>
+                  <th colspan="2" class="px-2 py-1.5 text-center border-r border-slate-700 bg-sky-900">MT 2 (Terambil / Tersedia)</th>
+                  <th colspan="2" class="px-2 py-1.5 text-center border-r border-slate-700 bg-amber-900">MT 3 (Terambil / Tersedia)</th>
+                  <th rowspan="2" class="px-3 py-2.5 text-center border-r border-slate-700 bg-teal-900">Organik<br/>(Ambil / Sisa)</th>
+                  <th rowspan="2" class="px-3 py-2.5 text-center">Penyaluran</th>
+                </tr>
+                <tr>
+                  <th class="px-2 py-1.5 text-center border-r border-slate-700 bg-emerald-800">Urea</th>
+                  <th class="px-2 py-1.5 text-center border-r border-slate-700 bg-emerald-800">NPK</th>
+                  <th class="px-2 py-1.5 text-center border-r border-slate-700 bg-sky-800">Urea</th>
+                  <th class="px-2 py-1.5 text-center border-r border-slate-700 bg-sky-800">NPK</th>
+                  <th class="px-2 py-1.5 text-center border-r border-slate-700 bg-amber-800">Urea</th>
+                  <th class="px-2 py-1.5 text-center border-r border-slate-700 bg-amber-800">NPK</th>
+                </tr>
+              </thead>
+              <tbody id="distribusiTableBody" class="divide-y divide-slate-200"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 5: PENGATURAN (OTORISASI AKUN, API TOKEN, NAMA KELOMPOK) -->
+      <section id="tab-setting" class="tab-panel hidden grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <!-- 1. API Token Gemini -->
+        <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+          <h3 class="text-base font-bold text-slate-800"><i class="fa-solid fa-key text-amber-500 mr-1.5"></i> API Token Gemini AI</h3>
+          <p class="text-xs text-slate-500">Digunakan untuk ekstraksi otomatis e-KTP melalui kamera atau unggah foto.</p>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Gemini API Key</label>
+            <div class="flex gap-2">
+              <input type="password" id="geminiApiKeyInput" placeholder="AIzaSy..."
+                class="flex-1 px-3 py-2 border border-slate-300 rounded-xl text-xs focus:ring-2 focus:ring-emerald-500 outline-none font-mono" />
+              <button type="button" onclick="toggleApiVisibility()" class="px-3 py-2 bg-slate-100 rounded-xl text-xs text-slate-600 hover:bg-slate-200 transition">
+                <i id="toggleApiEyeIcon" class="fa-solid fa-eye"></i>
+              </button>
+            </div>
+          </div>
+          <button type="button" onclick="saveApiKey()" class="w-full py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl transition">
+            Simpan API Token
+          </button>
+        </div>
+
+        <!-- 2. Nama Kelompok Tani (Bisa Ditambah) -->
+        <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+          <h3 class="text-base font-bold text-slate-800"><i class="fa-solid fa-people-group text-emerald-600 mr-1.5"></i> Daftar Nama Kelompok</h3>
+          <form onsubmit="addFarmerGroup(event)" class="flex gap-2">
+            <input type="text" id="newGroupName" required placeholder="Contoh: Poktan Tani Mulyo II"
+              class="flex-1 px-3 py-2 border border-slate-300 rounded-xl text-xs focus:ring-2 focus:ring-emerald-500 outline-none" />
+            <button type="submit" class="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl transition">
+              + Tambah
+            </button>
+          </form>
+          <ul id="groupListContainer" class="divide-y divide-slate-100 text-xs max-h-60 overflow-y-auto"></ul>
+        </div>
+
+        <!-- 3. Otorisasi Akses Akun -->
+        <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+          <h3 class="text-base font-bold text-slate-800"><i class="fa-solid fa-user-lock text-sky-600 mr-1.5"></i> Otorisasi Akses Akun</h3>
+          <div class="space-y-2.5 text-xs">
+            <label class="flex items-center justify-between p-2.5 bg-slate-50 rounded-xl border border-slate-200 cursor-pointer">
+              <span>Agen boleh Impor/Ekspor Excel</span>
+              <input type="checkbox" id="permAgenExcel" onchange="savePermissions()" class="w-4 h-4 accent-emerald-600" />
+            </label>
+            <label class="flex items-center justify-between p-2.5 bg-slate-50 rounded-xl border border-slate-200 cursor-pointer">
+              <span>Agen boleh Hapus Data Anggota</span>
+              <input type="checkbox" id="permAgenDelete" onchange="savePermissions()" class="w-4 h-4 accent-emerald-600" />
+            </label>
+            <label class="flex items-center justify-between p-2.5 bg-slate-50 rounded-xl border border-slate-200 cursor-pointer">
+              <span>Agen boleh Catat Distribusi Pupuk</span>
+              <input type="checkbox" id="permAgenDist" onchange="savePermissions()" class="w-4 h-4 accent-emerald-600" checked />
+            </label>
+          </div>
+          <div class="pt-2 border-t border-slate-100">
+            <p class="text-[11px] font-semibold text-slate-500 mb-2">Akun Terdaftar:</p>
+            <div id="accountListContainer" class="space-y-1.5 text-xs"></div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- MODAL PENYALURAN / PENGAMBILAN PUPUK -->
+  <div id="distModal" class="hidden fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+    <div class="bg-white w-full max-w-md rounded-2xl shadow-2xl overflow-hidden">
+      <div class="bg-emerald-700 text-white px-5 py-4 flex items-center justify-between">
+        <div>
+          <h3 class="font-bold text-sm">Catat Pengambilan Pupuk</h3>
+          <p class="text-[11px] text-emerald-100" id="modalFarmerTitle">Nama Petani</p>
+        </div>
+        <button onclick="closeDistModal()" class="text-white/80 hover:text-white"><i class="fa-solid fa-xmark text-lg"></i></button>
+      </div>
+      <form onsubmit="submitDistribution(event)" class="p-5 space-y-4 text-xs">
+        <input type="hidden" id="modalMemberIdx" />
+        <div>
+          <label class="block font-semibold text-slate-600 mb-1">Pilih Jenis Pupuk & Musim Tanam</label>
+          <select id="modalFertilizerKey" onchange="updateModalAvailableInfo()" class="w-full px-3 py-2.5 border border-slate-300 rounded-xl bg-white">
+            <option value="urea_mt1">Urea - MT 1</option>
+            <option value="npk_mt1">NPK - MT 1</option>
+            <option value="urea_mt2">Urea - MT 2</option>
+            <option value="npk_mt2">NPK - MT 2</option>
+            <option value="urea_mt3">Urea - MT 3</option>
+            <option value="npk_mt3">NPK - MT 3</option>
+            <option value="organik">Pupuk Organik</option>
+          </select>
+        </div>
+        <div class="p-3 bg-emerald-50 border border-emerald-200 rounded-xl flex justify-between items-center">
+          <span class="text-emerald-800 font-medium">Sisa Kuota Tersedia:</span>
+          <span class="text-sm font-extrabold text-emerald-700" id="modalAvailableQty">0 kg</span>
+        </div>
+        <div>
+          <label class="block font-semibold text-slate-600 mb-1">Jumlah Diambil Sekarang (kg)</label>
+          <input type="number" id="modalTakeQty" min="1" required placeholder="Masukkan jumlah kg"
+            class="w-full px-3 py-2.5 border border-slate-300 rounded-xl focus:ring-2 focus:ring-emerald-500 outline-none" />
+        </div>
+        <div class="flex gap-2 pt-2">
+          <button type="submit" id="modalSubmitBtn" class="flex-1 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl transition">
+            Konfirmasi Pengambilan
+          </button>
+          <button type="button" onclick="closeDistModal()" class="px-4 py-2.5 bg-slate-100 text-slate-700 font-semibold rounded-xl hover:bg-slate-200 transition">
+            Batal
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    // ====== STATE & STORAGE ======
+    const STORAGE_KEY = 'sipoktan_data_v1';
+
+    // Imported and user-entered values must be escaped before rendering as HTML.
+    function escapeHtml(value) {
+      return String(value ?? '').replace(/[&<>"']/g, char => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      })[char]);
+    }
+
+    const defaultState = {
+      accounts: [
+        { username: 'kaisimuhammad', password: 'hokagepertama', role: 'admin', label: 'Admin Utama' },
+        { username: 'agen1', password: 'agen123', role: 'agen', label: 'Agen Lapangan 1' }
+      ],
+      permissions: {
+        agenExcel: false,
+        agenDelete: false,
+        agenDist: true
+      },
+      apiKey: '',
+      groups: ['Poktan Tani Mulyo', 'Poktan Subur Makmur', 'Poktan Sri Rejeki'],
+      members: [
+        {
+          group: 'Poktan Tani Mulyo',
+          name: 'Slamet Riyadi',
+          nik: '3504011205780001',
+          address: 'Dusun Krajan RT 02/01, Desa Sumberagung',
+          wa: '081234567890',
+          lat: '-8.065412',
+          lng: '111.901234',
+          area: 0.75,
+          alloc: { urea_mt1: 150, npk_mt1: 125, urea_mt2: 150, npk_mt2: 125, urea_mt3: 100, npk_mt3: 100, organik: 200 },
+          taken: { urea_mt1: 150, npk_mt1: 100, urea_mt2: 50, npk_mt2: 0, urea_mt3: 0, npk_mt3: 0, organik: 100 }
+        },
+        {
+          group: 'Poktan Tani Mulyo',
+          name: 'Siti Aminah',
+          nik: '3504015408820003',
+          address: 'Dusun Kidul RT 04/02, Desa Sumberagung',
+          wa: '085678901234',
+          lat: '-8.067890',
+          lng: '111.904567',
+          area: 0.50,
+          alloc: { urea_mt1: 100, npk_mt1: 100, urea_mt2: 100, npk_mt2: 100, urea_mt3: 75, npk_mt3: 75, organik: 150 },
+          taken: { urea_mt1: 100, npk_mt1: 100, urea_mt2: 0, npk_mt2: 0, urea_mt3: 0, npk_mt3: 0, organik: 0 }
+        }
+      ],
+      logs: [
+        'Slamet Riyadi mengambil 50 kg Urea MT 2',
+        'Siti Aminah menyelesaikan pengambilan NPK MT 1 (100 kg)'
+      ]
+    };
+
+    let appState = JSON.parse(localStorage.getItem(STORAGE_KEY)) || defaultState;
+    // Ensure admin user is registered
+    if (!appState.accounts.some(a => a.username === 'kaisimuhammad')) {
+      appState.accounts.unshift({ username: 'kaisimuhammad', password: 'hokagepertama', role: 'admin', label: 'Admin Utama' });
+    }
+    let currentUser = null;
+    let currentKtpDataUrl = '';
+    let cameraStream = null;
+
+    // Clean save state to avoid localStorage QuotaExceededError from large base64 photos
+    function saveState() {
+      try {
+        const cleanState = {
+          ...appState,
+          members: appState.members.map(m => {
+            const copy = { ...m };
+            delete copy.ktpPhoto; // Base64 image stored strictly in IndexedDB
+            return copy;
+          })
+        };
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(cleanState));
+      } catch (err) {
+        console.error('Save State Error:', err);
+        alert('Perhatian: Gagal menyimpan state ke LocalStorage: ' + err.message);
+      }
+    }
+
+    // ====== AUTHENTICATION ======
+    function quickLogin(u, p) {
+      document.getElementById('loginUsername').value = u;
+      document.getElementById('loginPassword').value = p;
+      document.getElementById('loginForm').dispatchEvent(new Event('submit'));
+    }
+
+    document.getElementById('loginForm').addEventListener('submit', function(e) {
+      e.preventDefault();
+      const u = document.getElementById('loginUsername').value.trim();
+      const p = document.getElementById('loginPassword').value.trim();
+      const found = appState.accounts.find(acc => acc.username === u && acc.password === p);
+
+      if (!found) {
+        const err = document.getElementById('loginError');
+        err.textContent = 'Username atau password salah. Silakan periksa kembali.';
+        err.classList.remove('hidden');
+        return;
+      }
+
+      currentUser = found;
+      document.getElementById('loginError').classList.add('hidden');
+      document.getElementById('loginScreen').classList.add('hidden');
+      document.getElementById('mainApp').classList.remove('hidden');
+      applyRoleUI();
+      refreshAll();
+    });
+
+    function logout() {
+      stopCamera();
+      currentUser = null;
+      document.getElementById('mainApp').classList.add('hidden');
+      document.getElementById('loginScreen').classList.remove('hidden');
+    }
+
+    function applyRoleUI() {
+      if (!currentUser) return;
+      const isAdmin = currentUser.role === 'admin';
+      document.getElementById('roleBadge').textContent = isAdmin ? 'ADMIN' : 'AGEN';
+      document.getElementById('activeUserLabel').textContent = `Login sebagai: ${currentUser.username} (${currentUser.label})`;
+      document.getElementById('navSettingBtn').classList.toggle('hidden', !isAdmin);
+
+      const canExcel = isAdmin || appState.permissions.agenExcel;
+      document.getElementById('importExcelWrap').classList.toggle('hidden', !canExcel);
+      document.getElementById('exportExcelBtn').classList.toggle('hidden', !canExcel);
+    }
+
+    // ====== NAVIGATION ======
+    function switchTab(tabName) {
+      if (tabName === 'setting' && currentUser?.role !== 'admin') {
+        alert('Halaman Pengaturan hanya dapat diakses oleh Admin.');
+        return;
+      }
+
+      document.querySelectorAll('.tab-panel').forEach(el => el.classList.add('hidden'));
+      document.getElementById(`tab-${tabName}`).classList.remove('hidden');
+
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        if (btn.dataset.tab === tabName) {
+          btn.classList.add('bg-emerald-950/60', 'text-white');
+          btn.classList.remove('text-emerald-100');
+        } else {
+          btn.classList.remove('bg-emerald-950/60', 'text-white');
+          btn.classList.add('text-emerald-100');
+        }
+      });
+    }
+
+    // ====== REFRESH ALL VIEWS ======
+    function refreshAll() {
+      populateGroupSelects();
+      renderDashboard();
+      renderMasterTable();
+      renderMembersList();
+      renderDistribusiTable();
+      renderSettings();
+    }
+
+    function populateGroupSelects() {
+      const selects = ['memberGroup', 'filterGroupMember', 'distGroupFilter'];
+      selects.forEach(id => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        const prev = el.value;
+        el.innerHTML = id === 'memberGroup' ? '' : '<option value="ALL">Semua Kelompok</option>';
+        appState.groups.forEach(g => {
+          const opt = document.createElement('option');
+          opt.value = g;
+          opt.textContent = g;
+          el.appendChild(opt);
+        });
+        if (prev && [...el.options].some(o => o.value === prev)) el.value = prev;
+      });
+    }
+
+    // ====== DASHBOARD ======
+    function renderDashboard() {
+      let totalArea = 0, uAlloc = 0, uTaken = 0, nAlloc = 0, nTaken = 0, oAlloc = 0, oTaken = 0;
+      appState.members.forEach(m => {
+        totalArea += Number(m.area || 0);
+        uAlloc += (Number(m.alloc.urea_mt1 || 0) + Number(m.alloc.urea_mt2 || 0) + Number(m.alloc.urea_mt3 || 0));
+        uTaken += (Number(m.taken.urea_mt1 || 0) + Number(m.taken.urea_mt2 || 0) + Number(m.taken.urea_mt3 || 0));
+        nAlloc += (Number(m.alloc.npk_mt1 || 0) + Number(m.alloc.npk_mt2 || 0) + Number(m.alloc.npk_mt3 || 0));
+        nTaken += (Number(m.taken.npk_mt1 || 0) + Number(m.taken.npk_mt2 || 0) + Number(m.taken.npk_mt3 || 0));
+        oAlloc += Number(m.alloc.organik || 0);
+        oTaken += Number(m.taken.organik || 0);
+      });
+
+      document.getElementById('statTotalPetani').textContent = `${appState.members.length} Petani`;
+      document.getElementById('statTotalLahan').textContent = `Total Luas Lahan: ${totalArea.toFixed(2)} Ha`;
+      document.getElementById('statUrea').textContent = `${uTaken} / ${uAlloc} kg`;
+      document.getElementById('statUreaSisa').textContent = `Tersedia: ${Math.max(0, uAlloc - uTaken)} kg`;
+      document.getElementById('statNpk').textContent = `${nTaken} / ${nAlloc} kg`;
+      document.getElementById('statNpkSisa').textContent = `Tersedia: ${Math.max(0, nAlloc - nTaken)} kg`;
+      document.getElementById('statOrganik').textContent = `${oTaken} / ${oAlloc} kg`;
+      document.getElementById('statOrganikSisa').textContent = `Tersedia: ${Math.max(0, oAlloc - oTaken)} kg`;
+
+      const logsEl = document.getElementById('recentLogs');
+      logsEl.innerHTML = appState.logs.slice(0, 6).map(l =>
+        `<div class="p-2.5 bg-slate-50 rounded-xl border border-slate-100 flex items-center gap-2">
+          <i class="fa-solid fa-circle-check text-emerald-600"></i> <span>${escapeHtml(l)}</span>
+        </div>`
+      ).join('') || '<p class="text-slate-400">Belum ada aktivitas distribusi.</p>';
+    }
+
+    // ====== MASTER DATA EXCEL ======
+    function renderMasterTable() {
+      const q = (document.getElementById('masterSearch')?.value || '').toLowerCase();
+      const filtered = appState.members.filter(m =>
+        m.name.toLowerCase().includes(q) ||
+        m.nik.includes(q) ||
+        (m.group && m.group.toLowerCase().includes(q))
+      );
+      document.getElementById('masterCountLabel').textContent = `Menampilkan ${filtered.length} data`;
+
+      const tbody = document.getElementById('masterTableBody');
+      tbody.innerHTML = filtered.map((m, idx) => `
+        <tr class="hover:bg-slate-50">
+          <td class="px-3 py-2.5 font-medium">${idx + 1}</td>
+          <td class="px-3 py-2.5 font-semibold text-emerald-800">${escapeHtml(m.group || '-')}</td>
+          <td class="px-3 py-2.5 font-semibold text-slate-800">${escapeHtml(m.name)}</td>
+          <td class="px-3 py-2.5 font-mono text-slate-600">${escapeHtml(m.nik)}</td>
+          <td class="px-3 py-2.5 text-right font-medium">${Number(m.area).toFixed(2)}</td>
+          <td class="px-3 py-2.5 text-right">${m.alloc.urea_mt1}</td>
+          <td class="px-3 py-2.5 text-right">${m.alloc.npk_mt1}</td>
+          <td class="px-3 py-2.5 text-right">${m.alloc.urea_mt2}</td>
+          <td class="px-3 py-2.5 text-right">${m.alloc.npk_mt2}</td>
+          <td class="px-3 py-2.5 text-right">${m.alloc.urea_mt3}</td>
+          <td class="px-3 py-2.5 text-right">${m.alloc.npk_mt3}</td>
+          <td class="px-3 py-2.5 text-right font-semibold text-teal-700">${m.alloc.organik}</td>
+        </tr>
+      `).join('');
+    }
+
+    function exportMasterExcel() {
+      const rows = appState.members.map((m, i) => ({
+        'No': i + 1,
+        'Kelompok Tani': m.group,
+        'Nama': m.name,
+        'NIK': "'" + String(m.nik), // Text format for NIK
+        'Luas Lahan (Ha)': Number(m.area),
+        'Urea MT 1': m.alloc.urea_mt1,
+        'NPK MT 1': m.alloc.npk_mt1,
+        'Urea MT 2': m.alloc.urea_mt2,
+        'NPK MT 2': m.alloc.npk_mt2,
+        'Urea MT 3': m.alloc.urea_mt3,
+        'NPK MT 3': m.alloc.npk_mt3,
+        'Organik': m.alloc.organik
+      }));
+      const ws = XLSX.utils.json_to_sheet(rows);
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, 'Master_Pupuk');
+      XLSX.writeFile(wb, 'Master_Data_Kelompok_Tani.xlsx');
+    }
+
+    function downloadExcelTemplate() {
+      const sample = [{
+        'No': 1,
+        'Kelompok Tani': 'Poktan Tani Mulyo',
+        'Nama': 'Budi Santoso',
+        'NIK': "'3504011122330001",
+        'Luas Lahan (Ha)': 0.5,
+        'Urea MT 1': 100,
+        'NPK MT 1': 100,
+        'Urea MT 2': 100,
+        'NPK MT 2': 100,
+        'Urea MT 3': 50,
+        'NPK MT 3': 50,
+        'Organik': 150
+      }];
+      const ws = XLSX.utils.json_to_sheet(sample);
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, 'Template');
+      XLSX.writeFile(wb, 'Template_Master_Poktan.xlsx');
+    }
+
+    const EXCEL_IMPORT_FIELDS = ['group', 'name', 'nik', 'address', 'wa', 'area', 'urea_mt1', 'npk_mt1', 'urea_mt2', 'npk_mt2', 'urea_mt3', 'npk_mt3', 'organik'];
+
+    function normalizeExcelHeader(value) {
+      return String(value ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+    }
+
+    function detectExcelHeaderField(header) {
+      const h = normalizeExcelHeader(header);
+      if (!h) return null;
+      const compact = h.replace(/\s/g, '');
+      if (/^(kelompok tani|kelompok|poktan|farmer group|farmer group name|group)$/.test(h)) return 'group';
+      if (/^(nama|nama petani|nama lengkap|nama anggota|petani|farmer name|full name|name)$/.test(h)) return 'name';
+      if (/^(nik|no nik|nomor nik|nomor induk kependudukan|national id|id number|identity number)$/.test(h)) return 'nik';
+      if (/^(alamat|alamat lengkap|address|full address)$/.test(h)) return 'address';
+      if (/^(wa|no wa|nomor wa|whatsapp|no hp|nomor hp|telepon|phone|phone number)$/.test(h)) return 'wa';
+      if (/^(luas|luas lahan|luas lahan ha|luas lahan hektar|luas area|area|area ha|land area|land area ha)$/.test(h)) return 'area';
+
+      const isUrea = /\burea\b/.test(h);
+      const isNpk = /\bnpk\b/.test(h);
+      const isOrganic = /\b(organik|organic)\b/.test(h);
+      const season = h.match(/(?:\bmt\s*|\bmusim tanam\s*|\btahap\s*|\bperiode\s*|\bphase\s*|\bseason\s*)(iii|ii|i|3|2|1)\b/) || h.match(/\b(iii|ii|i|3|2|1)\b/);
+      if (isOrganic) return 'organik';
+      if ((isUrea || isNpk) && season) {
+        const period = ({ i: '1', ii: '2', iii: '3' })[season[1]] || season[1];
+        return `${isUrea ? 'urea' : 'npk'}_mt${period}`;
+      }
+      const compactSeason = compact.match(/^(urea|npk)(?:mt|musimtanam|tahap|periode|phase|season)?(iii|ii|i|3|2|1)$/);
+      if (compactSeason) {
+        const period = ({ i: '1', ii: '2', iii: '3' })[compactSeason[2]] || compactSeason[2];
+        return `${compactSeason[1]}_mt${period}`;
+      }
+      return null;
+    }
+
+    function getAutomaticExcelHeaderMap(headers) {
+      const mapping = {};
+      headers.forEach((header, index) => {
+        const field = detectExcelHeaderField(header);
+        if (field && mapping[field] === undefined) mapping[field] = index;
+      });
+      return mapping;
+    }
+
+    async function mapExcelHeadersWithGemini(headers, automaticMap) {
+      if (!appState.apiKey) return { mapping: automaticMap, usedAI: false, reason: 'API key Gemini belum diisi; memakai pencocokan judul otomatis.' };
+      const status = document.getElementById('excelImportStatus');
+      status.textContent = 'AI sedang mengenali judul kolom. Hanya judul kolom yang dikirim; isi dan data pribadi tetap diproses di perangkat ini.';
+      status.classList.remove('hidden');
+
+      try {
+        const numberedHeaders = headers.map((header, index) => `${index}: ${String(header || '(kosong)').slice(0, 120)}`).join('\n');
+        const fields = {
+          group: 'nama kelompok tani', name: 'nama lengkap petani', nik: 'NIK 16 digit',
+          address: 'alamat', wa: 'nomor telepon atau WhatsApp', area: 'luas lahan dalam hektar',
+          urea_mt1: 'alokasi Urea musim tanam 1', npk_mt1: 'alokasi NPK musim tanam 1',
+          urea_mt2: 'alokasi Urea musim tanam 2', npk_mt2: 'alokasi NPK musim tanam 2',
+          urea_mt3: 'alokasi Urea musim tanam 3', npk_mt3: 'alokasi NPK musim tanam 3',
+          organik: 'alokasi pupuk organik'
+        };
+        const response = await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'x-goog-api-key': appState.apiKey },
+          body: JSON.stringify({
+            contents: [{ parts: [{ text: `Cocokkan judul kolom spreadsheet dengan field target. Balas hanya JSON object yang nilainya adalah indeks kolom (integer mulai dari 0), atau null bila tidak ada kolom yang cocok. Jangan menebak kolom yang tidak jelas.\nField target: ${JSON.stringify(fields)}\nJudul kolom bernomor:\n${numberedHeaders}` }] }],
+            generationConfig: { responseMimeType: 'application/json' }
+          })
+        });
+        const data = await response.json();
+        if (!response.ok || data.error) throw new Error(data.error?.message || `HTTP ${response.status}`);
+        const raw = data.candidates?.[0]?.content?.parts?.[0]?.text || '';
+        const parsed = JSON.parse(raw.replace(/^```(?:json)?\s*|\s*```$/g, ''));
+        const mapping = { ...automaticMap };
+        EXCEL_IMPORT_FIELDS.forEach(field => {
+          const index = parsed[field];
+          if (Number.isInteger(index) && index >= 0 && index < headers.length) mapping[field] = index;
+        });
+        return { mapping, usedAI: true, reason: '' };
+      } catch (error) {
+        return { mapping: automaticMap, usedAI: false, reason: `AI tidak dapat memetakan judul kolom (${error.message}); memakai pencocokan otomatis.` };
+      }
+    }
+
+    function parseExcelNumber(value) {
+      if (typeof value === 'number') return Number.isFinite(value) ? value : 0;
+      let text = String(value ?? '').trim().replace(/[^\d,.-]/g, '');
+      if (!text) return 0;
+      if (text.includes(',') && text.includes('.')) text = text.lastIndexOf(',') > text.lastIndexOf('.') ? text.replace(/\./g, '').replace(',', '.') : text.replace(/,/g, '');
+      else if (text.includes(',')) text = text.replace(',', '.');
+      const number = Number(text);
+      return Number.isFinite(number) ? number : 0;
+    }
+
+    function handleExcelImport(e) {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const input = e.target;
+      const status = document.getElementById('excelImportStatus');
+      const reader = new FileReader();
+      reader.onload = async function(evt) {
+        try {
+          const wb = XLSX.read(evt.target.result, { type: 'array', raw: true });
+          const sheet = wb.Sheets[wb.SheetNames[0]];
+          const grid = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: '', raw: true, blankrows: false });
+          if (!grid.length) throw new Error('File tidak memiliki data.');
+
+          let headerRowIndex = 0;
+          let bestScore = -1;
+          const rowsToCheck = Math.min(grid.length, 20);
+          for (let rowIndex = 0; rowIndex < rowsToCheck; rowIndex++) {
+            const candidateHeaders = grid[rowIndex].map(value => String(value ?? '').trim());
+            const matches = getAutomaticExcelHeaderMap(candidateHeaders);
+            let score = Object.keys(matches).length;
+            if (matches.name !== undefined) score += 5;
+            if (matches.nik !== undefined) score += 5;
+            if (Object.keys(matches).length === 0 && candidateHeaders.filter(Boolean).length >= 3) score = 1;
+            if (score > bestScore) { bestScore = score; headerRowIndex = rowIndex; }
+          }
+
+          const headers = grid[headerRowIndex].map(value => String(value ?? '').trim());
+          const automaticMap = getAutomaticExcelHeaderMap(headers);
+          const { mapping, usedAI, reason } = await mapExcelHeadersWithGemini(headers, automaticMap);
+          if (mapping.name === undefined || mapping.nik === undefined) {
+            throw new Error('Kolom Nama dan NIK belum dikenali. Pastikan keduanya ada di baris judul Excel dan API key Gemini aktif untuk pemetaan AI.');
+          }
+
+          let importedCount = 0;
+          let skippedCount = 0;
+          const dataRows = grid.slice(headerRowIndex + 1);
+          dataRows.forEach(row => {
+            if (!row.some(value => String(value ?? '').trim())) return;
+            const cell = field => mapping[field] === undefined ? '' : row[mapping[field]];
+            const rawNikValue = cell('nik');
+            let rawNik = String(rawNikValue ?? '').replace(/'/g, '').trim();
+            if (typeof rawNikValue === 'number') {
+              if (!Number.isSafeInteger(rawNikValue)) { skippedCount++; return; }
+              rawNik = String(rawNikValue);
+            } else if (/[eE]/.test(rawNik)) {
+              const parsedNik = Number(rawNik);
+              if (!Number.isSafeInteger(parsedNik)) { skippedCount++; return; }
+              rawNik = String(parsedNik);
+            }
+            const nik = rawNik.replace(/\D/g, '');
+            const name = String(cell('name') ?? '').trim();
+            if (nik.length !== 16 || !name) { skippedCount++; return; }
+
+            const groupName = String(cell('group') || appState.groups[0] || 'Poktan Tani Mulyo').trim();
+            if (groupName && !appState.groups.includes(groupName)) appState.groups.push(groupName);
+            const existing = appState.members.find(member => member.nik === nik);
+            const alloc = {
+              urea_mt1: parseExcelNumber(cell('urea_mt1')), npk_mt1: parseExcelNumber(cell('npk_mt1')),
+              urea_mt2: parseExcelNumber(cell('urea_mt2')), npk_mt2: parseExcelNumber(cell('npk_mt2')),
+              urea_mt3: parseExcelNumber(cell('urea_mt3')), npk_mt3: parseExcelNumber(cell('npk_mt3')),
+              organik: parseExcelNumber(cell('organik'))
+            };
+            if (existing) {
+              existing.name = name;
+              existing.group = groupName;
+              existing.address = String(cell('address') || existing.address || '').trim();
+              existing.wa = String(cell('wa') || existing.wa || '').trim();
+              existing.area = parseExcelNumber(cell('area')) || existing.area;
+              existing.alloc = alloc;
+            } else {
+              appState.members.push({
+                group: groupName, name, nik,
+                address: String(cell('address') || '').trim(), wa: String(cell('wa') || '').trim(), lat: '', lng: '',
+                area: parseExcelNumber(cell('area')), alloc,
+                taken: { urea_mt1: 0, npk_mt1: 0, urea_mt2: 0, npk_mt2: 0, urea_mt3: 0, npk_mt3: 0, organik: 0 }
+              });
+            }
+            importedCount++;
+          });
+
+          saveState();
+          refreshAll();
+          const method = usedAI ? 'Pemetaan AI berhasil; isi file tidak dikirim ke AI.' : reason;
+          status.textContent = `${method} Impor selesai: ${importedCount} data masuk, ${skippedCount} baris dilewati.`;
+          status.classList.remove('hidden');
+          alert(`Impor selesai: ${importedCount} data anggota masuk ke Master Data, ${skippedCount} baris dilewati.${reason ? `\n${reason}` : ''}`);
+        } catch (err) {
+          status.textContent = err.message;
+          status.classList.remove('hidden');
+          alert('Gagal mengimpor Excel: ' + err.message);
+        } finally {
+          input.value = '';
+        }
+      };
+      reader.readAsArrayBuffer(file);
+    }
+
+    // ====== CANVAS IMAGE COMPRESSOR & RESIZER ======
+    function compressImage(imgSource, maxWidth = 800, maxHeight = 600, quality = 0.65) {
+      return new Promise((resolve) => {
+        const img = new Image();
+        img.onload = () => {
+          let width = img.width;
+          let height = img.height;
+
+          if (width > maxWidth) {
+            height = Math.round((height * maxWidth) / width);
+            width = maxWidth;
+          }
+          if (height > maxHeight) {
+            width = Math.round((width * maxHeight) / height);
+            height = maxHeight;
+          }
+
+          const canvas = document.createElement('canvas');
+          canvas.width = width;
+          canvas.height = height;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, width, height);
+
+          const compressedDataUrl = canvas.toDataURL('image/jpeg', quality);
+          resolve(compressedDataUrl);
+        };
+        img.onerror = () => resolve(typeof imgSource === 'string' ? imgSource : '');
+        img.src = typeof imgSource === 'string' ? imgSource : imgSource.src;
+      });
+    }
+
+    // ====== INDEXEDDB FOR OFFLINE PHOTO STORAGE ======
+    const DB_NAME = 'SiPoktanOfflineDB';
+    const DB_VERSION = 1;
+    const PHOTO_STORE = 'ktp_photos';
+    let dbInstance = null;
+
+    function initIndexedDB() {
+      return new Promise((resolve) => {
+        if (!window.indexedDB) {
+          console.warn('Browser tidak mendukung IndexedDB.');
+          resolve(null);
+          return;
+        }
+        const req = window.indexedDB.open(DB_NAME, DB_VERSION);
+        req.onupgradeneeded = (e) => {
+          const db = e.target.result;
+          if (!db.objectStoreNames.contains(PHOTO_STORE)) {
+            db.createObjectStore(PHOTO_STORE, { keyPath: 'nik' });
+          }
+        };
+        req.onsuccess = (e) => {
+          dbInstance = e.target.result;
+          resolve(dbInstance);
+        };
+        req.onerror = (e) => {
+          console.error('IndexedDB Error:', e.target.error);
+          resolve(null);
+        };
+      });
+    }
+
+    async function savePhotoIDB(nik, photoDataUrl) {
+      if (!nik || !photoDataUrl) return;
+      if (!dbInstance) await initIndexedDB();
+      if (!dbInstance) return;
+
+      return new Promise((resolve) => {
+        const tx = dbInstance.transaction(PHOTO_STORE, 'readwrite');
+        const store = tx.objectStore(PHOTO_STORE);
+        store.put({ nik: nik, photo: photoDataUrl, updatedAt: Date.now() });
+        tx.oncomplete = () => resolve(true);
+        tx.onerror = () => resolve(false);
+      });
+    }
+
+    async function getPhotoIDB(nik) {
+      if (!nik) return null;
+      if (!dbInstance) await initIndexedDB();
+      if (!dbInstance) return null;
+
+      return new Promise((resolve) => {
+        const tx = dbInstance.transaction(PHOTO_STORE, 'readonly');
+        const store = tx.objectStore(PHOTO_STORE);
+        const req = store.get(nik);
+        req.onsuccess = () => resolve(req.result ? req.result.photo : null);
+        req.onerror = () => resolve(null);
+      });
+    }
+
+    async function deletePhotoIDB(nik) {
+      if (!nik) return;
+      if (!dbInstance) await initIndexedDB();
+      if (!dbInstance) return;
+
+      return new Promise((resolve) => {
+        const tx = dbInstance.transaction(PHOTO_STORE, 'readwrite');
+        const store = tx.objectStore(PHOTO_STORE);
+        store.delete(nik);
+        tx.oncomplete = () => resolve(true);
+        tx.onerror = () => resolve(false);
+      });
+    }
+
+    initIndexedDB();
+
+    // ====== CAMERA & GEMINI KTP SCANNER ======
+    async function startCamera() {
+      try {
+        // Try back camera first, fallback to standard video constraint
+        try {
+          cameraStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } } });
+        } catch (e) {
+          cameraStream = await navigator.mediaDevices.getUserMedia({ video: true });
+        }
+        const video = document.getElementById('ktpVideo');
+        video.srcObject = cameraStream;
+        video.classList.remove('hidden');
+        document.getElementById('ktpCameraOverlay').classList.remove('hidden');
+        document.getElementById('captureBtn').classList.remove('hidden');
+        document.getElementById('ktpPlaceholder').classList.add('hidden');
+        document.getElementById('ktpPreviewImg').classList.add('hidden');
+      } catch (err) {
+        alert('Kamera tidak dapat diakses: ' + err.message);
+      }
+    }
+
+    function stopCamera() {
+      if (cameraStream) {
+        cameraStream.getTracks().forEach(t => t.stop());
+        cameraStream = null;
+      }
+      document.getElementById('ktpVideo').classList.add('hidden');
+      document.getElementById('ktpCameraOverlay').classList.add('hidden');
+      document.getElementById('captureBtn').classList.add('hidden');
+    }
+
+    async function capturePhoto() {
+      const video = document.getElementById('ktpVideo');
+      const canvas = document.getElementById('ktpCanvas');
+      canvas.width = video.videoWidth || 640;
+      canvas.height = video.videoHeight || 480;
+      canvas.getContext('2d').drawImage(video, 0, 0);
+      const rawDataUrl = canvas.toDataURL('image/jpeg', 0.9);
+      stopCamera();
+
+      currentKtpDataUrl = await compressImage(rawDataUrl, 800, 600, 0.65);
+      showKtpPreview(currentKtpDataUrl);
+    }
+
+    function handleKtpUpload(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = async evt => {
+        stopCamera();
+        currentKtpDataUrl = await compressImage(evt.target.result, 800, 600, 0.65);
+        showKtpPreview(currentKtpDataUrl);
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function showKtpPreview(dataUrl) {
+      const img = document.getElementById('ktpPreviewImg');
+      img.src = dataUrl;
+      img.classList.remove('hidden');
+      document.getElementById('ktpPlaceholder').classList.add('hidden');
+    }
+
+    async function scanKtpWithGemini() {
+      if (!appState.apiKey) {
+        alert('Silakan isi Gemini API Token terlebih dahulu di menu Pengaturan.');
+        return;
+      }
+      if (!currentKtpDataUrl) {
+        alert('Silakan ambil foto atau unggah gambar e-KTP terlebih dahulu.');
+        return;
+      }
+
+      const statusEl = document.getElementById('scanStatusText');
+      statusEl.textContent = 'Memindai e-KTP menggunakan Gemini AI...';
+      statusEl.classList.remove('hidden');
+
+      try {
+        const base64Data = currentKtpDataUrl.split(',')[1];
+        const mimeType = currentKtpDataUrl.split(';')[0].split(':')[1] || 'image/jpeg';
+
+        // Gemini 1.5 Flash is no longer available for many API keys. Use Google's
+        // current low-cost multimodal model for document extraction.
+        const res = await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'x-goog-api-key': appState.apiKey
+          },
+          body: JSON.stringify({
+            contents: [{
+              parts: [
+                { text: 'Ekstrak data dari foto e-KTP Indonesia ini. Kembalikan HANYA JSON valid dengan format: {"nik":"16 digit angka","nama":"NAMA LENGKAP","alamat":"ALAMAT LENGKAP"}. Jangan menambahkan teks lain.' },
+                { inline_data: { mime_type: mimeType, data: base64Data } }
+              ]
+            }]
+          })
+        });
+
+        const data = await res.json();
+        if (data.error) {
+          const reason = data.error.message || 'Gemini API Error';
+          if (res.status === 404) {
+            throw new Error(`Model Gemini tidak ditemukan atau belum tersedia untuk API key ini. Periksa akses Gemini API dan coba lagi. (${reason})`);
+          }
+          if (res.status === 401 || res.status === 403) {
+            throw new Error(`API key Gemini tidak valid atau tidak memiliki akses. Periksa API key di Pengaturan. (${reason})`);
+          }
+          throw new Error(reason);
+        }
+        if (!res.ok) {
+          throw new Error(`Permintaan Gemini gagal (HTTP ${res.status}).`);
+        }
+
+        const rawText = data.candidates?.[0]?.content?.parts?.[0]?.text || '';
+        const match = rawText.match(/\{[\s\S]*\}/);
+        if (!match) throw new Error('Respon Gemini AI tidak berisi format JSON valid.');
+
+        const parsed = JSON.parse(match[0]);
+
+        if (parsed.nik) document.getElementById('memberNik').value = parsed.nik.replace(/\D/g, '').slice(0, 16);
+        if (parsed.nama) document.getElementById('memberName').value = parsed.nama;
+        if (parsed.alamat) document.getElementById('memberAddress').value = parsed.alamat;
+
+        statusEl.textContent = 'Berhasil mengekstrak data e-KTP! Silakan periksa data lalu simpan.';
+      } catch (err) {
+        statusEl.textContent = 'Gagal memindai KTP: ' + err.message;
+      }
+    }
+
+    // ====== MEMBER CRUD & GPS ======
+    function getCurrentGPS() {
+      if (!navigator.geolocation) {
+        alert('Browser tidak mendukung lokasi GPS.');
+        return;
+      }
+      navigator.geolocation.getCurrentPosition(
+        pos => {
+          document.getElementById('memberLat').value = pos.coords.latitude.toFixed(6);
+          document.getElementById('memberLng').value = pos.coords.longitude.toFixed(6);
+        },
+        err => alert('Gagal mengambil koordinat GPS: ' + err.message),
+        { enableHighAccuracy: true, timeout: 10000 }
+      );
+    }
+
+    document.getElementById('memberForm').addEventListener('submit', async function(e) {
+      e.preventDefault();
+      const idx = Number(document.getElementById('memberEditIndex').value);
+      const nik = document.getElementById('memberNik').value.trim().replace(/\D/g, '');
+      const name = document.getElementById('memberName').value.trim();
+      const area = Number(document.getElementById('memberArea').value || 0);
+
+      if (nik.length !== 16) {
+        alert('NIK harus terdiri dari tepat 16 digit angka!');
+        return;
+      }
+
+      // Check duplicate NIK
+      const existingIdx = appState.members.findIndex(m => m.nik === nik);
+      if (existingIdx >= 0 && existingIdx !== idx) {
+        alert(`NIK ${nik} sudah terdaftar atas nama ${appState.members[existingIdx].name}!`);
+        return;
+      }
+
+      const defaultAlloc = {
+        urea_mt1: Math.round(area * 200),
+        npk_mt1: Math.round(area * 200),
+        urea_mt2: Math.round(area * 200),
+        npk_mt2: Math.round(area * 200),
+        urea_mt3: Math.round(area * 150),
+        npk_mt3: Math.round(area * 150),
+        organik: Math.round(area * 300)
+      };
+
+      let finalPhoto = currentKtpDataUrl;
+      if (finalPhoto && finalPhoto.length > 200000) {
+        finalPhoto = await compressImage(finalPhoto, 800, 600, 0.65);
+      }
+
+      // Save photo to IndexedDB
+      if (finalPhoto) {
+        await savePhotoIDB(nik, finalPhoto);
+      }
+
+      // Handle allocation logic when land area changes on edit
+      let alloc = defaultAlloc;
+      if (idx >= 0) {
+        const oldMember = appState.members[idx];
+        if (oldMember.area === area) {
+          alloc = oldMember.alloc; // keep custom allocations if area didn't change
+        }
+      }
+
+      const payload = {
+        group: document.getElementById('memberGroup').value,
+        name,
+        nik,
+        address: document.getElementById('memberAddress').value.trim(),
+        wa: document.getElementById('memberWa').value.trim(),
+        lat: document.getElementById('memberLat').value.trim(),
+        lng: document.getElementById('memberLng').value.trim(),
+        area,
+        alloc: alloc,
+        taken: idx >= 0 ? appState.members[idx].taken : { urea_mt1: 0, npk_mt1: 0, urea_mt2: 0, npk_mt2: 0, urea_mt3: 0, npk_mt3: 0, organik: 0 }
+      };
+
+      if (idx >= 0) {
+        appState.members[idx] = payload;
+      } else {
+        appState.members.push(payload);
+      }
+
+      saveState();
+      resetMemberForm();
+      refreshAll();
+      alert('Data anggota berhasil disimpan!');
+    });
+
+    async function editMember(idx) {
+      const m = appState.members[idx];
+      document.getElementById('memberEditIndex').value = idx;
+      document.getElementById('memberGroup').value = m.group;
+      document.getElementById('memberNik').value = m.nik;
+      document.getElementById('memberName').value = m.name;
+      document.getElementById('memberAddress').value = m.address;
+      document.getElementById('memberWa').value = m.wa;
+      document.getElementById('memberArea').value = m.area;
+      document.getElementById('memberLat').value = m.lat;
+      document.getElementById('memberLng').value = m.lng;
+
+      const photoFromIDB = await getPhotoIDB(m.nik);
+      currentKtpDataUrl = photoFromIDB || '';
+      if (currentKtpDataUrl) showKtpPreview(currentKtpDataUrl);
+      else {
+        document.getElementById('ktpPreviewImg').classList.add('hidden');
+        document.getElementById('ktpPlaceholder').classList.remove('hidden');
+      }
+      switchTab('anggota');
+    }
+
+    async function deleteMember(idx) {
+      if (currentUser.role !== 'admin' && !appState.permissions.agenDelete) {
+        alert('Anda tidak memiliki izin menghapus data anggota.');
+        return;
+      }
+      const m = appState.members[idx];
+      if (confirm(`Apakah Anda yakin ingin menghapus anggota ${m.name} (${m.nik})?`)) {
+        const deletedNik = m.nik;
+        appState.members.splice(idx, 1);
+        await deletePhotoIDB(deletedNik);
+        saveState();
+        refreshAll();
+      }
+    }
+
+    function resetMemberForm() {
+      stopCamera();
+      document.getElementById('memberForm').reset();
+      document.getElementById('memberEditIndex').value = '-1';
+      currentKtpDataUrl = '';
+      document.getElementById('ktpPreviewImg').classList.add('hidden');
+      document.getElementById('ktpPlaceholder').classList.remove('hidden');
+      document.getElementById('scanStatusText').classList.add('hidden');
+    }
+
+    function renderMembersList() {
+      const grp = document.getElementById('filterGroupMember')?.value || 'ALL';
+      const q = (document.getElementById('searchMemberInput')?.value || '').toLowerCase();
+      const tbody = document.getElementById('memberTableBody');
+
+      tbody.innerHTML = appState.members.map((m, idx) => ({ m, idx }))
+        .filter(({ m }) => (grp === 'ALL' || m.group === grp) && (m.name.toLowerCase().includes(q) || m.nik.includes(q)))
+        .map(({ m, idx }) => `
+          <tr class="hover:bg-slate-50">
+            <td class="px-3 py-2.5">
+              <div class="w-12 h-8 bg-slate-100 rounded flex items-center justify-center text-slate-400 overflow-hidden" id="ktp-thumb-${m.nik}">
+                <i class="fa-regular fa-id-card"></i>
+              </div>
+            </td>
+            <td class="px-3 py-2.5">
+              <span class="text-[10px] font-semibold px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200">${escapeHtml(m.group)}</span>
+              <div class="font-bold text-slate-800 mt-0.5">${escapeHtml(m.name)}</div>
+              <div class="font-mono text-[11px] text-slate-500">${escapeHtml(m.nik)}</div>
+            </td>
+            <td class="px-3 py-2.5">
+              <div class="text-slate-600 max-w-[190px] truncate" title="${escapeHtml(m.address || '-')}">${escapeHtml(m.address || '-')}</div>
+              ${m.wa ? `<a href="https://wa.me/${escapeHtml(m.wa.replace(/^0/, '62').replace(/\D/g, ''))}" target="_blank" rel="noopener noreferrer" class="text-emerald-600 font-semibold hover:underline inline-block mt-0.5"><i class="fa-brands fa-whatsapp"></i> ${escapeHtml(m.wa)}</a>` : ''}
+            </td>
+            <td class="px-3 py-2.5 font-mono text-[11px] text-slate-600">
+              ${m.lat && m.lng ? `<a href="https://maps.google.com/?q=${encodeURIComponent(m.lat)},${encodeURIComponent(m.lng)}" target="_blank" rel="noopener noreferrer" class="text-sky-600 hover:underline"><i class="fa-solid fa-location-dot text-red-500 mr-1"></i>${escapeHtml(m.lat)}, ${escapeHtml(m.lng)}</a>` : '-'}
+            </td>
+            <td class="px-3 py-2.5 text-right space-x-1">
+              <button onclick="editMember(${idx})" class="px-2.5 py-1.5 bg-amber-100 hover:bg-amber-200 text-amber-800 rounded-lg font-semibold transition">Edit</button>
+              <button onclick="deleteMember(${idx})" class="px-2.5 py-1.5 bg-red-100 hover:bg-red-200 text-red-700 rounded-lg font-semibold transition">Hapus</button>
+            </td>
+          </tr>
+        `).join('');
+
+      // Async load photos from IndexedDB into list thumbnails
+      appState.members.forEach(async (m) => {
+        const photoData = await getPhotoIDB(m.nik);
+        if (photoData) {
+          const el = document.getElementById(`ktp-thumb-${m.nik}`);
+          if (el) {
+            el.innerHTML = `<img src="${photoData}" class="w-12 h-8 object-cover rounded border border-slate-300" alt="KTP" />`;
+          }
+        }
+      });
+    }
+
+    // ====== DISTRIBUSI TABLE (1 BARIS PER ANGGOTA) ======
+    function formatCellRatio(taken, alloc) {
+      const avail = Math.max(0, alloc - taken);
+      const badgeColor = avail === 0 ? 'bg-slate-100 text-slate-500' : 'bg-emerald-50 text-emerald-700 font-bold';
+      return `
+        <div class="flex flex-col items-center">
+          <span class="text-slate-700 font-semibold">${taken} kg</span>
+          <span class="text-[10px] px-1.5 py-0.2 rounded ${badgeColor}">Sisa: ${avail}</span>
+        </div>
+      `;
+    }
+
+    function renderDistribusiTable() {
+      const grp = document.getElementById('distGroupFilter')?.value || 'ALL';
+      const q = (document.getElementById('distSearchInput')?.value || '').toLowerCase();
+      const tbody = document.getElementById('distribusiTableBody');
+
+      tbody.innerHTML = appState.members.map((m, idx) => ({ m, idx }))
+        .filter(({ m }) => (grp === 'ALL' || m.group === grp) && (m.name.toLowerCase().includes(q) || m.nik.includes(q)))
+        .map(({ m, idx }) => `
+          <tr class="hover:bg-slate-50">
+            <td class="px-3 py-2.5 border-r border-slate-200">
+              <div class="font-bold text-slate-800">${escapeHtml(m.name)}</div>
+              <div class="text-[10px] text-slate-500">${escapeHtml(m.group)} • ${escapeHtml(m.nik)}</div>
+            </td>
+            <td class="px-2 py-2 text-center border-r border-slate-200">${formatCellRatio(m.taken.urea_mt1, m.alloc.urea_mt1)}</td>
+            <td class="px-2 py-2 text-center border-r border-slate-200">${formatCellRatio(m.taken.npk_mt1, m.alloc.npk_mt1)}</td>
+            <td class="px-2 py-2 text-center border-r border-slate-200">${formatCellRatio(m.taken.urea_mt2, m.alloc.urea_mt2)}</td>
+            <td class="px-2 py-2 text-center border-r border-slate-200">${formatCellRatio(m.taken.npk_mt2, m.alloc.npk_mt2)}</td>
+            <td class="px-2 py-2 text-center border-r border-slate-200">${formatCellRatio(m.taken.urea_mt3, m.alloc.urea_mt3)}</td>
+            <td class="px-2 py-2 text-center border-r border-slate-200">${formatCellRatio(m.taken.npk_mt3, m.alloc.npk_mt3)}</td>
+            <td class="px-2 py-2 text-center border-r border-slate-200">${formatCellRatio(m.taken.organik, m.alloc.organik)}</td>
+            <td class="px-3 py-2 text-center">
+              <button onclick="openDistModal(${idx})" class="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold rounded-lg transition">
+                + Ambil
+              </button>
+            </td>
+          </tr>
+        `).join('');
+    }
+
+    function openDistModal(idx) {
+      if (currentUser.role !== 'admin' && !appState.permissions.agenDist) {
+        alert('Agen tidak diizinkan mencatat distribusi pupuk.');
+        return;
+      }
+      const m = appState.members[idx];
+      document.getElementById('modalMemberIdx').value = idx;
+      document.getElementById('modalFarmerTitle').textContent = `${m.name} (${m.group})`;
+      document.getElementById('modalTakeQty').value = '';
+      updateModalAvailableInfo();
+      document.getElementById('distModal').classList.remove('hidden');
+      setTimeout(() => document.getElementById('modalTakeQty').focus(), 100);
+    }
+
+    function closeDistModal() {
+      document.getElementById('distModal').classList.add('hidden');
+    }
+
+    function updateModalAvailableInfo() {
+      const idx = Number(document.getElementById('modalMemberIdx').value);
+      const key = document.getElementById('modalFertilizerKey').value;
+      const m = appState.members[idx];
+      const avail = Math.max(0, m.alloc[key] - m.taken[key]);
+
+      const qtyEl = document.getElementById('modalAvailableQty');
+      const submitBtn = document.getElementById('modalSubmitBtn');
+      const takeInput = document.getElementById('modalTakeQty');
+
+      if (avail <= 0) {
+        qtyEl.textContent = '0 kg (Kuota Habis)';
+        qtyEl.className = 'text-sm font-extrabold text-red-600';
+        submitBtn.disabled = true;
+        submitBtn.className = 'flex-1 py-2.5 bg-slate-300 text-slate-500 font-bold rounded-xl cursor-not-allowed';
+        takeInput.max = 0;
+      } else {
+        qtyEl.textContent = `${avail} kg`;
+        qtyEl.className = 'text-sm font-extrabold text-emerald-700';
+        submitBtn.disabled = false;
+        submitBtn.className = 'flex-1 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl transition';
+        takeInput.max = avail;
+      }
+    }
+
+    function submitDistribution(e) {
+      e.preventDefault();
+      const idx = Number(document.getElementById('modalMemberIdx').value);
+      const key = document.getElementById('modalFertilizerKey').value;
+      const qty = Number(document.getElementById('modalTakeQty').value);
+      const m = appState.members[idx];
+      const avail = m.alloc[key] - m.taken[key];
+
+      if (qty <= 0 || qty > avail) {
+        alert('Jumlah yang diambil melebihi sisa kuota yang tersedia!');
+        return;
+      }
+
+      m.taken[key] += qty;
+      const label = document.getElementById('modalFertilizerKey').selectedOptions[0].text;
+      appState.logs.unshift(`${m.name} (${m.group}) mengambil ${qty} kg ${label}`);
+      if (appState.logs.length > 50) appState.logs.pop(); // Keep log size bounded
+
+      saveState();
+      closeDistModal();
+      refreshAll();
+    }
+
+    // ====== SETTINGS ======
+    function renderSettings() {
+      document.getElementById('geminiApiKeyInput').value = appState.apiKey || '';
+      const pill = document.getElementById('apiStatusPill');
+      if (appState.apiKey) {
+        pill.textContent = 'API Token Aktif';
+        pill.className = 'text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800';
+      } else {
+        pill.textContent = 'Token Belum Diisi';
+        pill.className = 'text-[10px] font-semibold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800';
+      }
+
+      document.getElementById('permAgenExcel').checked = appState.permissions.agenExcel;
+      document.getElementById('permAgenDelete').checked = appState.permissions.agenDelete;
+      document.getElementById('permAgenDist').checked = appState.permissions.agenDist;
+
+      document.getElementById('groupListContainer').innerHTML = appState.groups.map((g, i) => `
+        <li class="py-2 flex items-center justify-between">
+          <span class="font-medium text-slate-700">${escapeHtml(g)}</span>
+          ${appState.groups.length > 1 ? `<button onclick="removeGroup(${i})" class="text-red-500 hover:underline text-[11px]">Hapus</button>` : ''}
+        </li>
+      `).join('');
+
+      document.getElementById('accountListContainer').innerHTML = appState.accounts.map(a => `
+        <div class="p-2 bg-slate-50 rounded-lg border border-slate-200 flex justify-between items-center">
+          <span class="font-semibold text-slate-800">${escapeHtml(a.username)}</span>
+          <span class="uppercase text-[10px] px-2 py-0.5 rounded bg-slate-200 text-slate-700 font-bold">${a.role}</span>
+        </div>
+      `).join('');
+    }
+
+    function toggleApiVisibility() {
+      const inp = document.getElementById('geminiApiKeyInput');
+      const icon = document.getElementById('toggleApiEyeIcon');
+      if (inp.type === 'password') {
+        inp.type = 'text';
+        icon.className = 'fa-solid fa-eye-slash';
+      } else {
+        inp.type = 'password';
+        icon.className = 'fa-solid fa-eye';
+      }
+    }
+
+    function saveApiKey() {
+      appState.apiKey = document.getElementById('geminiApiKeyInput').value.trim();
+      saveState();
+      renderSettings();
+      alert('API Token Gemini berhasil disimpan!');
+    }
+
+    function addFarmerGroup(e) {
+      e.preventDefault();
+      const val = document.getElementById('newGroupName').value.trim();
+      if (!val) return;
+      if (appState.groups.some(g => g.toLowerCase() === val.toLowerCase())) {
+        alert('Nama kelompok tani tersebut sudah ada!');
+        return;
+      }
+      appState.groups.push(val);
+      document.getElementById('newGroupName').value = '';
+      saveState();
+      refreshAll();
+    }
+
+    function removeGroup(idx) {
+      const targetGroup = appState.groups[idx];
+      const inUse = appState.members.some(m => m.group === targetGroup);
+      if (inUse) {
+        alert(`Tidak dapat menghapus kelompok "${targetGroup}" karena masih digunakan oleh anggota tani.`);
+        return;
+      }
+      if (confirm(`Hapus kelompok tani "${targetGroup}"?`)) {
+        appState.groups.splice(idx, 1);
+        saveState();
+        refreshAll();
+      }
+    }
+
+    function savePermissions() {
+      appState.permissions.agenExcel = document.getElementById('permAgenExcel').checked;
+      appState.permissions.agenDelete = document.getElementById('permAgenDelete').checked;
+      appState.permissions.agenDist = document.getElementById('permAgenDist').checked;
+      saveState();
+    }
+  </script>
+  <script>
+    if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch(error => {
+          console.error('Gagal mengaktifkan dukungan offline:', error);
+        });
+      });
+    }
+  </script>
+</body>
+</html>

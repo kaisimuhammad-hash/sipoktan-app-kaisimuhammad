@@ -24,6 +24,7 @@
       box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.55);
     }
     .table-sticky th { position: sticky; top: 0; z-index: 10; }
+    #loginForm input { pointer-events: auto; user-select: text; -webkit-user-select: text; }
     ::-webkit-scrollbar { width: 6px; height: 6px; }
     ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 999px; }
   </style>
@@ -42,13 +43,13 @@
       </div>
       <form id="loginForm" class="p-6 space-y-4">
         <div>
-          <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Username</label>
-          <input type="text" id="loginUsername" required placeholder="Masukkan username"
+          <label for="loginUsername" class="block text-xs font-semibold text-slate-600 uppercase mb-1">Username</label>
+          <input type="text" id="loginUsername" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required placeholder="Masukkan username"
             class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 outline-none" />
         </div>
         <div>
-          <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Password</label>
-          <input type="password" id="loginPassword" required placeholder="Masukkan password"
+          <label for="loginPassword" class="block text-xs font-semibold text-slate-600 uppercase mb-1">Password</label>
+          <input type="password" id="loginPassword" name="password" autocomplete="current-password" autocapitalize="none" spellcheck="false" required placeholder="Masukkan password"
             class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 outline-none" />
         </div>
         <p id="loginError" class="hidden text-xs text-red-600 bg-red-50 border border-red-200 rounded-lg px-3 py-2"></p>

@@ -192,6 +192,15 @@
           </div>
         </div>
 
+        <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
+          <label for="excelImportMode" class="block text-xs font-bold text-slate-700 mb-1">Cara memperbarui Master Data</label>
+          <select id="excelImportMode" class="w-full sm:w-auto px-3 py-2 border border-slate-300 rounded-lg text-xs bg-white">
+            <option value="replace" selected>Ganti seluruh Master Data dari file</option>
+            <option value="merge">Perbarui/tambahkan berdasarkan NIK</option>
+          </select>
+          <p class="text-[11px] text-slate-500 mt-1">Mode ganti menghapus anggota yang tidak ada di file. Riwayat pengambilan tetap dipertahankan untuk NIK yang cocok.</p>
+        </div>
+
         <p id="excelImportStatus" role="status" aria-live="polite" class="hidden text-xs text-sky-800 bg-sky-50 border border-sky-200 rounded-xl px-4 py-3"></p>
 
         <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
@@ -869,9 +878,13 @@
         const raw = data.candidates?.[0]?.content?.parts?.[0]?.text || '';
         const parsed = JSON.parse(raw.replace(/^```(?:json)?\s*|\s*```$/g, ''));
         const mapping = { ...automaticMap };
+        const usedIndexes = new Set(Object.values(mapping));
         EXCEL_IMPORT_FIELDS.forEach(field => {
           const index = parsed[field];
-          if (Number.isInteger(index) && index >= 0 && index < headers.length) mapping[field] = index;
+          if (mapping[field] === undefined && Number.isInteger(index) && index >= 0 && index < headers.length && !usedIndexes.has(index)) {
+            mapping[field] = index;
+            usedIndexes.add(index);
+          }
         });
         return { mapping, usedAI: true, reason: '' };
       } catch (error) {
@@ -922,7 +935,9 @@
             throw new Error('Kolom Nama dan NIK belum dikenali. Pastikan keduanya ada di baris judul Excel dan API key Gemini aktif untuk pemetaan AI.');
           }
 
-          let importedCount = 0;
+          const importMode = document.getElementById('excelImportMode')?.value || 'replace';
+          const existingByNik = new Map(appState.members.map(member => [String(member.nik), member]));
+          const importedByNik = new Map();
           let skippedCount = 0;
           const dataRows = grid.slice(headerRowIndex + 1);
           dataRows.forEach(row => {
@@ -941,40 +956,63 @@
             const nik = rawNik.replace(/\D/g, '');
             const name = String(cell('name') ?? '').trim();
             if (nik.length !== 16 || !name) { skippedCount++; return; }
+            if (importedByNik.has(nik)) { skippedCount++; return; }
 
-            const groupName = String(cell('group') || appState.groups[0] || 'Poktan Tani Mulyo').trim();
-            if (groupName && !appState.groups.includes(groupName)) appState.groups.push(groupName);
-            const existing = appState.members.find(member => member.nik === nik);
-            const alloc = {
-              urea_mt1: parseExcelNumber(cell('urea_mt1')), npk_mt1: parseExcelNumber(cell('npk_mt1')),
-              urea_mt2: parseExcelNumber(cell('urea_mt2')), npk_mt2: parseExcelNumber(cell('npk_mt2')),
-              urea_mt3: parseExcelNumber(cell('urea_mt3')), npk_mt3: parseExcelNumber(cell('npk_mt3')),
-              organik: parseExcelNumber(cell('organik'))
+            const existing = existingByNik.get(nik);
+            const fallbackGroup = existing?.group || appState.groups[0] || 'Poktan Tani Mulyo';
+            const groupName = String(mapping.group === undefined ? fallbackGroup : (cell('group') || fallbackGroup)).trim();
+            const alloc = { urea_mt1: 0, npk_mt1: 0, urea_mt2: 0, npk_mt2: 0, urea_mt3: 0, npk_mt3: 0, organik: 0, ...(existing?.alloc || {}) };
+            ['urea_mt1', 'npk_mt1', 'urea_mt2', 'npk_mt2', 'urea_mt3', 'npk_mt3', 'organik'].forEach(field => {
+              if (mapping[field] !== undefined) alloc[field] = parseExcelNumber(cell(field));
+            });
+            const importedMember = {
+              ...(existing || {}),
+              group: groupName, name, nik,
+              address: mapping.address === undefined ? (existing?.address || '') : String(cell('address') ?? '').trim(),
+              wa: mapping.wa === undefined ? (existing?.wa || '') : String(cell('wa') ?? '').trim(),
+              area: mapping.area === undefined ? Number(existing?.area || 0) : parseExcelNumber(cell('area')),
+              alloc,
+              taken: { urea_mt1: 0, npk_mt1: 0, urea_mt2: 0, npk_mt2: 0, urea_mt3: 0, npk_mt3: 0, organik: 0, ...(existing?.taken || {}) }
             };
-            if (existing) {
-              existing.name = name;
-              existing.group = groupName;
-              existing.address = String(cell('address') || existing.address || '').trim();
-              existing.wa = String(cell('wa') || existing.wa || '').trim();
-              existing.area = parseExcelNumber(cell('area')) || existing.area;
-              existing.alloc = alloc;
-            } else {
-              appState.members.push({
-                group: groupName, name, nik,
-                address: String(cell('address') || '').trim(), wa: String(cell('wa') || '').trim(), lat: '', lng: '',
-                area: parseExcelNumber(cell('area')), alloc,
-                taken: { urea_mt1: 0, npk_mt1: 0, urea_mt2: 0, npk_mt2: 0, urea_mt3: 0, npk_mt3: 0, organik: 0 }
-              });
-            }
-            importedCount++;
+            importedByNik.set(nik, importedMember);
           });
+
+          const importedMembers = [...importedByNik.values()];
+          if (!importedMembers.length) throw new Error('Tidak ada baris anggota valid. Master Data tidak diubah. Pastikan NIK 16 digit dan Nama terisi.');
+
+          const masterFieldLabels = {
+            group: 'Kelompok Tani', name: 'Nama', nik: 'NIK', address: 'Alamat', wa: 'No. HP/WA', area: 'Luas Lahan (Ha)',
+            urea_mt1: 'Urea MT 1', npk_mt1: 'NPK MT 1', urea_mt2: 'Urea MT 2', npk_mt2: 'NPK MT 2',
+            urea_mt3: 'Urea MT 3', npk_mt3: 'NPK MT 3', organik: 'Organik'
+          };
+          const mappingSummary = EXCEL_IMPORT_FIELDS
+            .filter(field => mapping[field] !== undefined)
+            .map(field => `• ${headers[mapping[field]]} → ${masterFieldLabels[field]}`)
+            .join('\n');
+          if (importMode === 'replace' && !confirm(`Ganti seluruh Master Data dengan ${importedMembers.length} anggota dari file? Anggota yang tidak ada di file akan dihapus. Riwayat pengambilan untuk NIK yang cocok tetap dipertahankan.\n\nPemetaan kolom:\n${mappingSummary || 'Tidak ada kolom tambahan yang terpetakan.'}`)) {
+            status.textContent = 'Impor dibatalkan. Master Data tidak diubah.';
+            status.classList.remove('hidden');
+            return;
+          }
+
+          if (importMode === 'replace') {
+            appState.members = importedMembers;
+            appState.groups = [...new Set(importedMembers.map(member => member.group).filter(Boolean))];
+          } else {
+            const mergedByNik = new Map(appState.members.map(member => [String(member.nik), member]));
+            importedMembers.forEach(member => mergedByNik.set(member.nik, member));
+            appState.members = [...mergedByNik.values()];
+            importedMembers.forEach(member => {
+              if (member.group && !appState.groups.includes(member.group)) appState.groups.push(member.group);
+            });
+          }
 
           saveState();
           refreshAll();
           const method = usedAI ? 'Pemetaan AI berhasil; isi file tidak dikirim ke AI.' : reason;
-          status.textContent = `${method} Impor selesai: ${importedCount} data masuk, ${skippedCount} baris dilewati.`;
+          status.textContent = `${method} ${importMode === 'replace' ? 'Penggantian' : 'Pembaruan'} selesai: ${importedMembers.length} data masuk ke Master Data, ${skippedCount} baris dilewati.\nPemetaan kolom: ${mappingSummary || 'tidak ada kolom tambahan yang terpetakan.'}`;
           status.classList.remove('hidden');
-          alert(`Impor selesai: ${importedCount} data anggota masuk ke Master Data, ${skippedCount} baris dilewati.${reason ? `\n${reason}` : ''}`);
+          alert(`${importMode === 'replace' ? 'Penggantian' : 'Pembaruan'} Master Data selesai: ${importedMembers.length} data anggota masuk, ${skippedCount} baris dilewati.${reason ? `\n${reason}` : ''}`);
         } catch (err) {
           status.textContent = err.message;
           status.classList.remove('hidden');

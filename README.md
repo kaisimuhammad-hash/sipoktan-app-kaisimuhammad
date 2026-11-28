@@ -22,4 +22,6 @@ Setelah halaman dibuka sekali saat online, berkas aplikasi dan sumber daya CDN y
 
 ## Impor Excel dengan pemetaan AI
 
-Di menu **Master Data**, pilih file `.xlsx`, `.xls`, atau `.csv`. Jika API key Gemini sudah diisi di Pengaturan, AI akan mencocokkan judul kolom yang tidak baku (misalnya "Nama Anggota" atau "Urea Tahap I") dengan field Master Data. AI menerima judul kolom saja; nilai baris, NIK, dan data anggota tidak dikirim. Tanpa API key, aplikasi tetap mencoba mengenali judul umum secara otomatis. Simpan kolom NIK sebagai teks di Excel agar seluruh 16 digit tetap utuh.
+Di menu **Master Data**, pilih file `.xlsx`, `.xls`, atau `.csv`. Jika API key Gemini sudah diisi di Pengaturan, AI mencocokkan judul kolom file dengan kolom Master Data (misalnya "Nama Anggota" atau "Urea Tahap I"). AI menerima judul kolom saja; nilai baris, NIK, dan data anggota dibaca serta diproses di perangkat ini.
+
+Mode **Ganti seluruh Master Data** aktif secara default. Aplikasi menampilkan pemetaan kolom dan meminta konfirmasi sebelum mengganti daftar anggota; anggota yang tidak ada di file akan dihapus, sementara riwayat pengambilan untuk NIK yang cocok tetap tersimpan. Pilih **Perbarui/tambahkan berdasarkan NIK** untuk mempertahankan anggota yang tidak ada di file. Baris dengan NIK tidak valid dilewati dan file tanpa baris valid tidak mengubah data. Tanpa API key, aplikasi tetap mencoba mengenali judul umum secara otomatis. Simpan kolom NIK sebagai teks di Excel agar seluruh 16 digit tetap utuh.
